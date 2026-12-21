@@ -33,16 +33,37 @@ import {
   RESOURCE_SIZE_BUDGET_BYTES,
   UI_EXTENSION,
   UI_MIME_TYPE,
-  UI_PROTOCOL_VERSION,
   isWhitelisted,
   listResources,
   readResource,
   toolUiMeta,
 } from './ui-assets.js'
 
-const SUPPORTED_PROTOCOL_VERSIONS = Object.freeze(['2026-01-26', '2025-11-21', '2025-06-18', '2025-03-26'])
+/**
+ * MCP *core* protocol revisions this server speaks, newest first.
+ *
+ * The newest is `2025-11-25` on purpose: Grok Build's MCP client is
+ * `@modelcontextprotocol/sdk` 1.x whose `SUPPORTED_PROTOCOL_VERSIONS` ends at
+ * `2025-11-25`, and a host that is handed an unknown revision aborts the
+ * handshake instead of falling back. `initialize` therefore negotiates: echo
+ * the client's revision when it is in this list, otherwise name the newest one
+ * here.
+ *
+ * `UI_PROTOCOL_VERSION` in `host/ui-assets.js` (`2026-01-26`) is the *MCP Apps*
+ * version, negotiated separately in `ui/initialize`. It is not an MCP core
+ * revision and must never be returned from `initialize` — doing that was the
+ * bug that made Grok Build reject the connection.
+ */
+const MCP_PROTOCOL_VERSION = '2025-11-25'
+const SUPPORTED_MCP_PROTOCOL_VERSIONS = Object.freeze([
+  MCP_PROTOCOL_VERSION,
+  '2025-06-18',
+  '2025-03-26',
+  '2024-11-05',
+  '2024-10-07',
+])
 
-const SERVER_INFO = Object.freeze({ name: 'mesocosm-cloud', version: '0.1.0', title: 'Mesocosm Cloud Space' })
+const SERVER_INFO = Object.freeze({ name: 'mesocosm-cloud', version: '0.2.1', title: 'Mesocosm Cloud Space' })
 
 const INSTRUCTIONS =
   'Mesocosm Cloud Spaces. Call cloud_space_list first to resolve a Space, then cloud_space_inspect (inspect/render/read/grep), ' +
@@ -166,7 +187,7 @@ export function createServer({ config = loadConfig(), store, now = () => Date.no
     switch (method) {
       case 'initialize': {
         const requested = typeof params?.protocolVersion === 'string' ? params.protocolVersion : ''
-        const protocolVersion = SUPPORTED_PROTOCOL_VERSIONS.includes(requested) ? requested : UI_PROTOCOL_VERSION
+        const protocolVersion = SUPPORTED_MCP_PROTOCOL_VERSIONS.includes(requested) ? requested : MCP_PROTOCOL_VERSION
         return {
           protocolVersion,
           capabilities: {

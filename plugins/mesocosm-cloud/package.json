@@ -1,7 +1,7 @@
 {
   "name": "@mcl/grok-cloud-plugin",
   "description": "Grok Build plugin: Mesocosm account sign-in, the six cloud_space_* tools over a bundled stdio MCP server, the Hosted Cloud Space authoring skill, and the MCP Apps Space card.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "license": "MIT",
   "bin": {

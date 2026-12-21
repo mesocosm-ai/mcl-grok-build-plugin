@@ -3,7 +3,7 @@
   "name": "mesocosm-cloud",
   "displayName": "Mesocosm Cloud Space",
   "description": "Sign in to Mesocosm and work with hosted Cloud Spaces from Grok Build: list, inspect, render, read, grep, edit, invoke and compile with the same cloud_space_* tools as the DeepSeek Harness plugin.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": {
     "name": "Mesocosm"
   },

@@ -54,7 +54,7 @@ The plugin adds only what a different host needs:
 
 ```json
 {
-  "protocolVersion": "2026-01-26",
+  "protocolVersion": "2025-11-25",
   "capabilities": {
     "tools": { "listChanged": false },
     "resources": { "subscribe": false, "listChanged": false },
@@ -64,7 +64,20 @@ The plugin adds only what a different host needs:
 }
 ```
 
-Unknown client versions get `2026-01-26` back (the version this server speaks).
+`initialize` negotiates the **MCP core** revision (`host/server.js`):
+
+| Client asks for | Answer |
+| :--- | :--- |
+| `2025-11-25` (Grok Build's newest) | `2025-11-25` |
+| `2025-06-18`, `2025-03-26`, `2024-11-05`, `2024-10-07` | the same revision back |
+| anything else (including `2026-01-26`) | `2025-11-25` |
+
+The newest revision is deliberately `2025-11-25`, because Grok Build's MCP
+client is `@modelcontextprotocol/sdk` 1.x and its `SUPPORTED_PROTOCOL_VERSIONS`
+ends there; naming a newer or unknown revision makes the host drop the
+connection. `2026-01-26` is the separate **MCP Apps** version
+(`UI_PROTOCOL_VERSION` in `host/ui-assets.js`, negotiated in `ui/initialize`)
+and is never an answer to `initialize`.
 
 Every tool answers with **both** `content[0].text` (pretty JSON) and
 `structuredContent` (the same object). A host that only forwards text still

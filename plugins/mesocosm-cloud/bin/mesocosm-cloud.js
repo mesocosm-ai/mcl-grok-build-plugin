@@ -268,7 +268,8 @@ async function commandDoctor() {
   const server = createServer({ config })
   const listed = await server.dispatch('tools/list', {})
   out(`  tools/list     ${listed.tools.length} tools`)
-  const initialized = await server.dispatch('initialize', { protocolVersion: '2026-01-26' })
+  const initialized = await server.dispatch('initialize', { protocolVersion: '2025-11-25' })
+  out(`  mcp protocol   ${initialized.protocolVersion}`)
   out(`  ui extension   ${initialized.capabilities.extensions?.['io.modelcontextprotocol/ui'] ? 'declared' : 'missing'}`)
 }
 

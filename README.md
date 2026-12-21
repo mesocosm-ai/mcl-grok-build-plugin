@@ -13,7 +13,7 @@ The repository is a **plugin marketplace** that hosts one plugin
 | Repository | `https://github.com/mesocosm-ai/mcl-grok-build-plugin` |
 | Marketplace | `mesocosm` |
 | Plugin | `mesocosm-cloud` |
-| Version | `0.1.0` |
+| Version | `0.2.1` |
 | Works with | Grok Build **3.35.11** and later |
 | Guide | <https://www.mesocosm.im/integrations/grok-build> |
 

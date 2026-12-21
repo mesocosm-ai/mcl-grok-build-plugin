@@ -1,55 +1,51 @@
 {
   "scenarios": {
     "overview": {
-      "checks": 14,
-      "passed": 14,
+      "checks": 13,
+      "passed": 13,
       "failed": [],
-      "ms": 431
+      "ms": 428
     },
     "read_invoke": {
       "checks": 12,
       "passed": 12,
       "failed": [],
-      "ms": 386
+      "ms": 395
     },
     "write_confirm": {
       "checks": 10,
       "passed": 10,
       "failed": [],
-      "ms": 347
+      "ms": 334
     },
     "errors": {
-      "checks": 6,
-      "passed": 6,
+      "checks": 7,
+      "passed": 7,
       "failed": [],
-      "ms": 474
+      "ms": 519
     },
     "locale_theme": {
       "checks": 6,
       "passed": 6,
       "failed": [],
-      "ms": 356
+      "ms": 363
     },
     "no_capabilities": {
       "checks": 2,
       "passed": 2,
       "failed": [],
-      "ms": 270
+      "ms": 281
     },
     "raw_payload": {
-      "checks": 5,
-      "passed": 5,
+      "checks": 4,
+      "passed": 4,
       "failed": [],
-      "ms": 265
+      "ms": 270
     }
   },
   "jsdom": "29.1.1",
   "jsdomPath": "/Users/Admin/Documents/AI Project/Portalis/mesocosm/mcl_sdk/browser/node_modules/jsdom",
   "checks": [
-    {
-      "label": "overview renders the Space name",
-      "passed": true
-    },
     {
       "label": "overview lists the page script method",
       "passed": true
@@ -195,15 +191,19 @@
       "passed": true
     },
     {
-      "label": "signed-out card offers the terminal login action",
-      "passed": true
-    },
-    {
-      "label": "sign-in dialog shows the CLI command",
+      "label": "signed-out card offers the browser sign-in",
       "passed": true
     },
     {
       "label": "sign-in dialog says credentials stay local",
+      "passed": true
+    },
+    {
+      "label": "the card has no password field",
+      "passed": true
+    },
+    {
+      "label": "sign-in opens the website authorization page",
       "passed": true
     },
     {
@@ -251,10 +251,6 @@
       "passed": true
     },
     {
-      "label": "methods come from the payload",
-      "passed": true
-    },
-    {
       "label": "collections come from the payload",
       "passed": true
     },
@@ -267,7 +263,6 @@
       "passed": true
     }
   ],
-  "total": 55,
-  "failed": [],
-  "toolCalls": []
+  "total": 54,
+  "failed": []
 }
