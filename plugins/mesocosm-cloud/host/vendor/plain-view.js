@@ -400,6 +400,9 @@ export async function renderPlainView({ spaceId, route, artifact, dispatch, diag
       pollManifests: [],
       serverDataKeys: [],
       initialDataVersion: dataVersion,
+      flowIrVersion: artifact?.flow_ir_version,
+      localMethods: artifact?.local_methods,
+      stateOwnership: artifact?.state_ownership,
     })
     const loadDiagnostics = Array.isArray(loaded?.diagnostics) ? loaded.diagnostics : []
     if (loaded?._status === 'Error') {

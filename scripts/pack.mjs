@@ -33,7 +33,7 @@ const PLUGIN = resolve(HERE, '..', 'plugins', 'mesocosm-cloud')
 const REPO = resolve(HERE, '..')
 const DIST = join(PLUGIN, 'dist')
 /** `mesocosm/website/public/downloads/grok-cloud-plugin` */
-const PUBLISH_DIR = resolve(PLUGIN, '..', '..', 'website', 'public', 'downloads', 'grok-cloud-plugin')
+const PUBLISH_DIR = resolve(REPO, '..', '..', 'website', 'public', 'downloads', 'grok-cloud-plugin')
 
 /** Files a customer needs; tests and build tooling stay in the repo. */
 const SHIPPED = [
@@ -117,8 +117,21 @@ async function main() {
 
   // 3. the marketplace folder as a single download, for Customize → Plugins →
   //    Add plugin source → From Local Repository.
-  await run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', marketplace,
-    join(DIST, marketZip)], { cwd: DIST })
+  //
+  //    Two properties matter for that dialog:
+  //      - it wants a FOLDER, so the archive has one unambiguous top-level
+  //        directory with a distinctive name (customers otherwise pick the
+  //        Downloads folder they saved the zip into and get
+  //        "No marketplace manifest found in …/Downloads");
+  //      - no __MACOSX resource-fork junk: it makes the archive look like it
+  //        contains two folders.
+  //    `zip -x` is used instead of `ditto --sequesterRsrc` for that reason.
+  const staging = join(DIST, '.zip-staging')
+  await rm(staging, { recursive: true, force: true })
+  await mkdir(staging, { recursive: true })
+  await cp(marketplace, join(staging, 'mesocosm-grok-marketplace'), { recursive: true })
+  await run('zip', ['-qry', join(DIST, marketZip), 'mesocosm-grok-marketplace', '-x', '*.DS_Store'], { cwd: staging })
+  await rm(staging, { recursive: true, force: true })
 
   // 4. integrity + version pointer (both archives, so a manual download can be
   //    verified whichever way the customer installs).
