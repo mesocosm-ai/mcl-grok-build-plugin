@@ -53,7 +53,7 @@ chmod +x ~/.cursor/plugins/local/mesocosm-cloud/bin/launch
 任一方式装完，登录一次：
 
 ```sh
-~/.cursor/plugins/local/mesocosm-cloud/bin/launch --login
+# Sign-in is in the card: Sign in to Mesocosm -> Open the browser to sign in.
 ```
 
 完整客户安装说明（三种方式、登录、排错、更新/回退）见

@@ -99,9 +99,10 @@
       authManage: 'Mesocosm 账号',
       account: '账号',
       role: '角色',
-      signInAction: '查看登录方式',
-      signInTitle: '在终端登录 Mesocosm 账号',
-      signInBody: '插件的 MCP 服务在后台运行，账号由随包 CLI 在本机登录；登录后回到这里点「刷新」。',
+      signInAction: '登录 Mesocosm 账号',
+      signInTitle: '在浏览器登录 Mesocosm',
+      signInBody: '点击下面的按钮打开浏览器，用你的 Mesocosm 账号登录并授权；授权完成后回到这里点「刷新」。',
+      signInBrowser: '打开浏览器登录',
       signInNote: '凭据只保存在本机（macOS 钥匙串或 0600 文件），不会写进插件、工具结果或这个卡片。',
       openAccount: '打开 Mesocosm 账号页',
       serviceMethods: 'MCS 服务方法',
@@ -222,9 +223,10 @@
       authManage: 'Mesocosm account',
       account: 'Account',
       role: 'Role',
-      signInAction: 'Show sign-in steps',
-      signInTitle: 'Sign in to Mesocosm in a terminal',
-      signInBody: 'The plugin MCP server runs in the background, so the account signs in once through the bundled CLI. Come back and press Refresh when it is done.',
+      signInAction: 'Sign in to Mesocosm',
+      signInTitle: 'Sign in to Mesocosm in your browser',
+      signInBody: 'Open the browser with the button below, sign in with your Mesocosm account and approve; come back and press Refresh when it is done.',
+      signInBrowser: 'Open the browser to sign in',
       signInNote: 'Credentials stay on this machine (macOS Keychain or a 0600 file) and are never written into the plugin, tool results or this card.',
       openAccount: 'Open the Mesocosm account page',
       serviceMethods: 'MCS service methods',
@@ -1483,9 +1485,9 @@
     )
     if (copy.detail) notice.appendChild(h('div', { text: copy.detail }))
     var actions = []
-    // The plugin signs the account in from a terminal (the MCP server is not an
-    // interactive app), so "connect" opens the exact local command instead of a
-    // web authorization page.  The gateway host keeps its OAuth reconnect link.
+    // The plugin signs the account in through the browser: the server hands the
+    // card a loopback URL on which it is already listening for the callback.
+    // The gateway host keeps its OAuth reconnect link.
     if (copy.action === 'connect') {
       actions.push(simpleButton(
         isPluginServer() ? t('signInAction') : t('grantRevokedAction'),
@@ -1657,28 +1659,27 @@
     window.setTimeout(function () { input.focus(); input.select() }, 0)
   }
 
-  /* Sign-in instructions: the plugin's MCP server is a background process, so
-   * the account is signed in by the bundled CLI in a terminal.  The modal shows
-   * the exact command and never asks for a password inside the card. */
+  /* Sign-in: the MCP server is a background process, so the account signs in
+   * through the browser. The server starts a loopback listener and passes its
+   * URL in `grant.sign_in_url`; the modal opens it and never asks for a
+   * password inside the card. */
   function showSignIn() {
     clear(root.modalRoot)
-    var command = h('pre', { className: 'code', text: 'node "' + pluginBinPath() + '" login' })
+    var grant = grantInfo()
+    var url = grant && typeof grant.sign_in_url === 'string' ? grant.sign_in_url : ''
     var close = h('button', { type: 'button', className: 'btn', text: t('cancel'), on: { click: function () { clear(root.modalRoot) } } })
     var account = h('button', { type: 'button', className: 'btn', text: t('openAccount'), on: { click: function () { openExternal(grantsUrl()) } } })
-    var modal = h('div', { className: 'modal', role: 'dialog', ariaModal: 'true', 'aria-label': t('signInTitle') },
-      h('h2', { text: t('signInTitle') }),
-      h('p', { text: t('signInBody') }),
-      command,
-      h('p', { className: 'muted', text: t('signInNote') }),
-      h('div', { className: 'actions' }, account, close)
-    )
+    var children = [h('h2', { text: t('signInTitle') }), h('p', { text: t('signInBody') })]
+    if (url) {
+      children.push(h('div', { className: 'actions' },
+        simpleButton(t('signInBrowser'), function () { openExternal(url) }, { primary: true })
+      ))
+    }
+    children.push(h('p', { className: 'muted', text: t('signInNote') }))
+    children.push(h('div', { className: 'actions' }, account, close))
+    var modal = h('div', { className: 'modal', role: 'dialog', ariaModal: 'true', 'aria-label': t('signInTitle') }, children)
     var backdrop = h('div', { className: 'modal-backdrop', on: { click: function (event) { if (event.target === backdrop) clear(root.modalRoot) } } }, modal)
     root.modalRoot.appendChild(backdrop)
-  }
-
-  /* The card cannot read the plugin path, so it shows the portable form. */
-  function pluginBinPath() {
-    return isPluginServer() ? '<plugin>/bin/mesocosm-cloud.js' : 'mesocosm-cloud'
   }
 
   function applyHostContext(context) {

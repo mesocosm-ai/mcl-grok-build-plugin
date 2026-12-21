@@ -36,10 +36,20 @@ function queryValues(query) {
   return query
 }
 
-/** Token-free account summary shown in the card header. */
-export function accountGrant(session) {
+/**
+ * Token-free account summary shown in the card header.
+ *
+ * `signInUrl`, when present, is a loopback URL the plugin is already listening
+ * on: the card opens it so the account can be signed in from the browser.
+ */
+export function accountGrant(session, signInUrl) {
   if (!session) {
-    return { status: 'signed-out', scopes: [], writable: false }
+    return {
+      status: 'signed-out',
+      scopes: [],
+      writable: false,
+      ...(signInUrl ? { sign_in_url: signInUrl } : {}),
+    }
   }
   return {
     status: 'signed-in',
@@ -89,11 +99,11 @@ function inspectResult(result) {
  * @param {{ toolName: string, args?: Record<string, unknown>, result: any, session?: any }} input
  * @returns {Record<string, unknown> | undefined}
  */
-export function uiProjection({ toolName, args, result, session }) {
+export function uiProjection({ toolName, args, result, session, signInUrl }) {
   if (toolName !== 'cloud_space_inspect' && toolName !== 'cloud_space_invoke') return undefined
   if (!isRecord(result)) return undefined
   const spaceId = asText(result.space?.id)
-  const grant = accountGrant(session)
+  const grant = accountGrant(session, signInUrl)
   const projection = {
     ok: result.ok !== false,
     tool: toolName,

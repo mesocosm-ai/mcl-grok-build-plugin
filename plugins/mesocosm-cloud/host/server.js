@@ -10,15 +10,17 @@
  * DSH plugin's `createCloudTools()` copied verbatim (see `scripts/sync-vendor.mjs`),
  * so `tools/list` names, parameters and actions cannot drift from the baseline.
  *
- * Credentials live on this machine only. The account session is written by
- * `bin/mesocosm-cloud.js login` and read here; no token is ever put in a tool
- * result, a UI resource, a log line or an error message.
+ * Credentials live on this machine only. The account signs in from the plugin
+ * card through the browser (a loopback callback; see host/browser-login.js), and
+ * the session is stored here; no token is ever put in a tool result, a UI
+ * resource, a log line or an error message.
  */
 
 import { createInterface } from 'node:readline'
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import { beginBrowserLogin } from './browser-login.js'
 import { loadConfig } from './config.js'
 import { createCredentialStore } from './credentials.js'
 import { CloudClient } from './vendor/cloud-client.js'
@@ -46,7 +48,7 @@ const INSTRUCTIONS =
   'Mesocosm Cloud Spaces. Call cloud_space_list first to resolve a Space, then cloud_space_inspect (inspect/render/read/grep), ' +
   'cloud_space_write (edit/write/delete), cloud_space_invoke and cloud_space_compile. ' +
   'cloud_space_create only when the user explicitly asks for a new Space. ' +
-  'The account must be signed in locally: run `node <plugin>/bin/mesocosm-cloud.js login` in a terminal once; AUTH_REQUIRED means that has not happened yet.'
+  'The account signs in through the Mesocosm website: the plugin card offers a browser sign-in button (grant.sign_in_url). AUTH_REQUIRED means that has not happened yet or the session expired.'
 
 function log(message) {
   // stderr only: stdout carries the JSON-RPC stream.
@@ -66,10 +68,10 @@ function jsonrpcError(code, message, data) {
 }
 
 /** A result the model always receives as text + structuredContent. */
-function toolResult(payload, { toolName, args, session }) {
+function toolResult(payload, { toolName, args, session, signInUrl }) {
   const text = JSON.stringify(payload, undefined, 2)
   const failed = isRecord(payload) && payload.ok === false
-  const projection = uiProjection({ toolName, args, result: payload, session })
+  const projection = uiProjection({ toolName, args, result: payload, session, signInUrl })
   const result = {
     content: [{ type: 'text', text: typeof text === 'string' ? text : String(payload) }],
     structuredContent: payload,
@@ -91,6 +93,41 @@ export function createServer({ config = loadConfig(), store, now = () => Date.no
   const byName = new Map(tools.map(tool => [tool.name, tool]))
   const definitions = toolDefinitions(tools)
 
+  /**
+   * A pending browser sign-in, so the card can offer a link instead of a
+   * terminal command. Only one flow is live at a time; it is started when a
+   * tool call finds no session and lives for ten minutes.
+   */
+  let pendingSignIn = null
+
+  function signInUrl() {
+    if (pendingSignIn === null) return undefined
+    return pendingSignIn.url
+  }
+
+  async function ensureSignIn() {
+    if (pendingSignIn !== null) return pendingSignIn
+    const flow = await beginBrowserLogin({
+      webOrigin: config.webOrigin,
+      onCode: async code => {
+        // Exchange the one-time code for a real session and store it exactly
+        // the way the CLI does, so the next tool call is authenticated.
+        const payload = await client.request('/auth/website-bridge/exchange', {
+          method: 'POST',
+          body: { bridge_token: code },
+        })
+        const { sessionFromAuth } = await import('./vendor/token-store.js')
+        await tokens.save(sessionFromAuth(payload, config.apiBase))
+        pendingSignIn = null
+      },
+    })
+    pendingSignIn = flow
+    flow.completed.catch(() => {
+      if (pendingSignIn === flow) pendingSignIn = null
+    })
+    return flow
+  }
+
   /** Token-free account summary for the card header (never a token). */
   async function sessionSummary() {
     try {
@@ -111,9 +148,18 @@ export function createServer({ config = loadConfig(), store, now = () => Date.no
       })
       throw error
     }
-    const payload = await tool.execute(args, {})
+    let payload
+    try {
+      payload = await tool.execute(args, {})
+    } catch (error) {
+      // A signed-out account still gets a card with a working sign-in link.
+      const session = await sessionSummary()
+      if (session === null) await ensureSignIn().catch(() => undefined)
+      throw error
+    }
     const session = await sessionSummary()
-    return toolResult(payload, { toolName: name, args, session })
+    if (session === null) await ensureSignIn().catch(() => undefined)
+    return toolResult(payload, { toolName: name, args, session, signInUrl: signInUrl() })
   }
 
   async function dispatch(method, params) {

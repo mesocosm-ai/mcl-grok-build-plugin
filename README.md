@@ -31,11 +31,8 @@ The repository is a **plugin marketplace** that hosts one plugin
 
    > A bare `mesocosm-ai/mcl-grok-build-plugin` is parsed as a hostname and
    > fails with *Invalid URL format. Expected: github.com/owner/repo*.
-4. Enable **Mesocosm Cloud Space**, then sign in once:
-
-   ```sh
-   ~/.cursor/plugins/local/mesocosm-cloud/bin/launch --login
-   ```
+4. Enable **Mesocosm Cloud Space**. The card then offers **Sign in to Mesocosm**:
+   click it, approve in the browser, and press **Refresh** in the card.
 
 ### Option B — one command
 
@@ -53,8 +50,9 @@ mkdir -p ~/.cursor/plugins/local
 rm -rf ~/.cursor/plugins/local/mesocosm-cloud
 cp -R /tmp/mcl-grok-build/plugins/mesocosm-cloud ~/.cursor/plugins/local/mesocosm-cloud
 chmod +x ~/.cursor/plugins/local/mesocosm-cloud/bin/launch
-~/.cursor/plugins/local/mesocosm-cloud/bin/launch --login
 ```
+
+Then sign in from the plugin card (browser authorization).
 
 ## Sign in
 
@@ -62,7 +60,7 @@ The MCP server runs in the background and cannot prompt, so the account signs in
 once through the bundled CLI:
 
 ```sh
-~/.cursor/plugins/local/mesocosm-cloud/bin/launch --login   # email + hidden password
+# Sign-in is in the card: Sign in to Mesocosm -> Open the browser to sign in.
 ~/.cursor/plugins/local/mesocosm-cloud/bin/launch --status  # account + expiry
 ~/.cursor/plugins/local/mesocosm-cloud/bin/launch --doctor  # config, 6 tools, leak check
 ```
@@ -134,7 +132,7 @@ Electron binary in Node mode.
 | `Invalid URL format` in the dialog | paste the full `https://github.com/owner/repo` URL |
 | Imported, but no plugin appears | the marketplace must host the plugin in a subdirectory (`source: "./plugins/…"`), not `"."` |
 | Plugin not listed after install | folder must be `~/.cursor/plugins/local/mesocosm-cloud/`; restart Grok Build |
-| `AUTH_REQUIRED` | run `bin/launch --login` |
+| `AUTH_REQUIRED` | in the card: Sign in to Mesocosm → Open the browser to sign in |
 | `no Node.js runtime found` | install Node 20+, or set `MESOCOSM_NODE` |
 | Text result, no card | that host build does not render MCP Apps; the text result is complete |
 
