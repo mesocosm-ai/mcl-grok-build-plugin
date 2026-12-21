@@ -1,0 +1,13 @@
+Mesocosm Cloud Space · Grok Build plugin
+  api base       https://api.mesocosm.im/api/cloud/v1
+  web origin     https://www.mesocosm.im
+  client         grok-cloud-plugin/0.1.0
+  timeout        30000 ms
+  store          file:/tmp/mesocosm-doc-home/records.json
+  tools          cloud_space_list, cloud_space_inspect, cloud_space_create, cloud_space_write, cloud_space_invoke, cloud_space_compile
+  ui resource    ui://mesocosm/space-app/index.html
+  ui document    351420 bytes
+  ui leaks       none
+  account        signed out
+  tools/list     6 tools
+  ui extension   declared

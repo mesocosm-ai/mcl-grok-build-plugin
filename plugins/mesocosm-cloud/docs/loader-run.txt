@@ -1,0 +1,18 @@
+PASS the loader returns exactly one plugin
+PASS the plugin is a user-local install
+PASS the install path is the copied folder
+PASS the manifest name is read
+PASS the display name comes from plugin.json
+PASS the version is read
+PASS the description is read
+PASS the logo is resolved
+PASS both bundled skills are discovered
+PASS the authoring skill carries its description
+PASS one MCP server is declared
+PASS the server is a stdio command
+PASS CURSOR_PLUGIN_ROOT expands to the install path
+PASS the server file exists after expansion
+PASS the server env is small and token-free
+PASS the loader reported no failure
+
+PASS 16/16 loader checks (/Applications/Cursor.app/Contents/Resources/app/molten/dist/engine/plugins-loader.cjs)

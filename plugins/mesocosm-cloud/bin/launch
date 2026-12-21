@@ -1,0 +1,127 @@
+#!/bin/sh
+# Mesocosm Cloud Space — MCP server launcher.
+#
+# Grok Build starts this script from `.mcp.json`. It exists because a
+# Dock/Finder-launched app inherits the launchd PATH
+# (`/usr/bin:/bin:/usr/sbin:/sbin`), which usually has no Node — so
+# `"command": "node"` would fail with ENOENT on a customer machine, and pinning
+# an absolute node path in the manifest would only work on the machine that
+# wrote it.
+#
+# Resolution order:
+#   1. $MESOCOSM_NODE (explicit override, e.g. a version manager shim)
+#   2. `node` on the current PATH
+#   3. the usual install locations for Homebrew / pkg / nvm / fnm / volta / asdf
+#   4. the host application's own Electron binary in Node mode
+#      (ELECTRON_RUN_AS_NODE=1), which is guaranteed to be present because it is
+#      the program that started us.
+#
+# Nothing here reads or prints a credential; it only chooses an interpreter.
+
+set -eu
+
+SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+SERVER="$SELF_DIR/../host/server.js"
+CLI="$SELF_DIR/mesocosm-cloud.js"
+
+if [ ! -f "$SERVER" ]; then
+  echo "mesocosm-cloud: host/server.js is missing next to $0" >&2
+  exit 1
+fi
+if [ ! -f "$CLI" ]; then
+  echo "mesocosm-cloud: bin/mesocosm-cloud.js is missing next to $0" >&2
+  exit 1
+fi
+
+# Operator subcommands. Grok Build starts this file with no arguments and speaks
+# JSON-RPC; a person runs `bin/launch --login` / `--doctor` / `--status` from a
+# terminal, which is how the account is signed in on a machine without a known
+# Node. Anything else with arguments is forwarded to the CLI unchanged.
+TARGET_KIND="server"
+case "${1:-}" in
+  --login|login)     shift; TARGET_KIND="cli"; set -- login "$@" ;;
+  --logout|logout)   shift; TARGET_KIND="cli"; set -- logout "$@" ;;
+  --status|status)   shift; TARGET_KIND="cli"; set -- status "$@" ;;
+  --doctor|doctor)   shift; TARGET_KIND="cli"; set -- doctor "$@" ;;
+  --help|-h|help)    shift; TARGET_KIND="cli"; set -- help "$@" ;;
+  --*)               shift; TARGET_KIND="cli"; set -- "$@" ;;
+esac
+
+# A bare `node` lookup needs a PATH at all; make sure probing works even when
+# the host replaced the environment instead of extending it.
+PATH="${PATH:-/usr/bin:/bin:/usr/sbin:/sbin}"
+export PATH
+
+is_node() {
+  [ -x "$1" ] || return 1
+  "$1" -e 'process.exit(process.versions.node ? 0 : 1)' >/dev/null 2>&1
+}
+
+run_node() {
+  # $1 is the interpreter; the remaining arguments belong to the CLI.
+  local node_bin="$1"
+  shift
+  if [ "$TARGET_KIND" = "cli" ]; then
+    exec "$node_bin" "$CLI" "$@"
+  fi
+  exec "$node_bin" "$SERVER"
+}
+
+# 1. explicit override
+if [ -n "${MESOCOSM_NODE:-}" ]; then
+  if is_node "$MESOCOSM_NODE"; then run_node "$MESOCOSM_NODE" "$@"; fi
+  echo "mesocosm-cloud: MESOCOSM_NODE=$MESOCOSM_NODE is not a usable node" >&2
+fi
+
+# 2. PATH
+FOUND=$(command -v node 2>/dev/null || true)
+if [ -n "$FOUND" ] && is_node "$FOUND"; then run_node "$FOUND" "$@"; fi
+
+# 3. common install locations (newest major first within a manager)
+for candidate in \
+  /opt/homebrew/bin/node \
+  /usr/local/bin/node \
+  /opt/local/bin/node \
+  "${HOME:-/nonexistent}/.local/node/bin/node" \
+  "${HOME:-/nonexistent}/.volta/bin/node" \
+  "${HOME:-/nonexistent}/.asdf/shims/node" \
+  /usr/bin/node
+do
+  if is_node "$candidate"; then run_node "$candidate" "$@"; fi
+done
+for pattern in \
+  "${HOME:-/nonexistent}/.nvm/versions/node/*/bin/node" \
+  "${HOME:-/nonexistent}/.local/share/fnm/node-versions/*/installation/bin/node"
+do
+  for candidate in $pattern; do
+    if is_node "$candidate"; then run_node "$candidate" "$@"; fi
+  done
+done
+
+# 4. the host's own Electron binary in Node mode
+for app in \
+  "${MESOCOSM_HOST_APP:-}" \
+  /Applications/Grok\ Build.app \
+  "${HOME:-/nonexistent}/Applications/Grok Build.app" \
+  /Applications/Cursor.app \
+  "${HOME:-/nonexistent}/Applications/Cursor.app"
+do
+  [ -n "$app" ] || continue
+  for binary in "$app/Contents/MacOS/Grok Build" "$app/Contents/MacOS/Cursor"; do
+    if [ -x "$binary" ]; then
+      ELECTRON_RUN_AS_NODE=1
+      export ELECTRON_RUN_AS_NODE
+      if [ "$TARGET_KIND" = "cli" ]; then
+        exec "$binary" "$CLI" "$@"
+      fi
+      exec "$binary" "$SERVER"
+    fi
+  done
+done
+
+echo "mesocosm-cloud: no Node.js runtime found." >&2
+echo "  Install Node 20+ (https://nodejs.org) or set MESOCOSM_NODE to its path," >&2
+echo "  then restart Grok Build." >&2
+echo "  Looked at: PATH, /opt/homebrew/bin, /usr/local/bin, ~/.local/node/bin," >&2
+echo "  ~/.nvm/versions/node/*/bin, ~/.volta/bin, ~/.asdf/shims." >&2
+exit 127

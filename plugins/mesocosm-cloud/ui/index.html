@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none';">
+  <title>Mesocosm Space</title>
+  <style>/*__APP_STYLE__*/</style>
+</head>
+<body>
+  <div class="shell" id="shell">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 256 256" role="img" aria-hidden="true">
+          <path fill="currentColor" d="M128 24L189.6 85.6L159.9 115.3L128 83.4L83.4 128L98.3 142.9L68.6 172.6L24 128Z"/>
+          <path fill="var(--brand-accent)" d="M202.3 98.3L232 128L128 232L81.3 185.3L111 155.6L128 172.6Z"/>
+        </svg>
+        <div class="brand-copy">
+          <strong>Mesocosm</strong>
+          <span id="space-sub">Cloud Space</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="icon-btn" id="fullscreen-btn" hidden></button>
+        <button type="button" class="btn" id="open-btn"></button>
+      </div>
+    </header>
+    <div class="meta-row">
+      <span class="badge" id="auth-badge" hidden></span>
+      <span class="meta-text" id="meta-text"></span>
+    </div>
+    <main class="main" id="main" tabindex="-1"></main>
+    <footer class="footer">
+      <span id="footer-text"></span>
+    </footer>
+  </div>
+  <div id="modal-root"></div>
+  <div class="sr-only" id="live" role="status" aria-live="polite"></div>
+  <script>/*__MCP_APPS_SDK__*/</script>
+  <script>/*__APP_SCRIPT__*/</script>
+</body>
+</html>

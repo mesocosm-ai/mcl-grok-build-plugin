@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mesocosm-cloud",
+  "displayName": "Mesocosm Cloud Space",
+  "description": "Sign in to Mesocosm and work with hosted Cloud Spaces from Grok Build: list, inspect, render, read, grep, edit, invoke and compile with the same cloud_space_* tools as the DeepSeek Harness plugin.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Mesocosm"
+  },
+  "homepage": "https://www.mesocosm.im",
+  "logo": "icon.svg",
+  "keywords": [
+    "mesocosm",
+    "mcl",
+    "cloud-space",
+    "mcp-apps"
+  ],
+  "skills": "skills/",
+  "mcpServers": ".mcp.json"
+}

@@ -1,0 +1,6 @@
+.mesocosm-cloud/
+*.token.json
+.credentials.json
+node_modules/
+dist/
+.DS_Store

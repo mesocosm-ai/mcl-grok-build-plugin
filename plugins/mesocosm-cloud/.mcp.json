@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "mesocosm-cloud": {
+      "command": "${CURSOR_PLUGIN_ROOT}/bin/launch",
+      "args": [],
+      "env": {
+        "MESOCOSM_CLOUD_PLUGIN": "grok-build",
+        "HOME": "${env:HOME}",
+        "PATH": "${env:PATH}"
+      }
+    }
+  }
+}

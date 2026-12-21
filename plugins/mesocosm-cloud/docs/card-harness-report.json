@@ -1,0 +1,273 @@
+{
+  "scenarios": {
+    "overview": {
+      "checks": 14,
+      "passed": 14,
+      "failed": [],
+      "ms": 431
+    },
+    "read_invoke": {
+      "checks": 12,
+      "passed": 12,
+      "failed": [],
+      "ms": 386
+    },
+    "write_confirm": {
+      "checks": 10,
+      "passed": 10,
+      "failed": [],
+      "ms": 347
+    },
+    "errors": {
+      "checks": 6,
+      "passed": 6,
+      "failed": [],
+      "ms": 474
+    },
+    "locale_theme": {
+      "checks": 6,
+      "passed": 6,
+      "failed": [],
+      "ms": 356
+    },
+    "no_capabilities": {
+      "checks": 2,
+      "passed": 2,
+      "failed": [],
+      "ms": 270
+    },
+    "raw_payload": {
+      "checks": 5,
+      "passed": 5,
+      "failed": [],
+      "ms": 265
+    }
+  },
+  "jsdom": "29.1.1",
+  "jsdomPath": "/Users/Admin/Documents/AI Project/Portalis/mesocosm/mcl_sdk/browser/node_modules/jsdom",
+  "checks": [
+    {
+      "label": "overview renders the Space name",
+      "passed": true
+    },
+    {
+      "label": "overview lists the page script method",
+      "passed": true
+    },
+    {
+      "label": "overview lists the MCS method",
+      "passed": true
+    },
+    {
+      "label": "overview shows the account email",
+      "passed": true
+    },
+    {
+      "label": "overview shows the collections section",
+      "passed": true
+    },
+    {
+      "label": "overview shows the data root",
+      "passed": true
+    },
+    {
+      "label": "both languages shipped, en active",
+      "passed": true
+    },
+    {
+      "label": "no subresource request was made",
+      "passed": true
+    },
+    {
+      "label": "no runtime error in the card",
+      "passed": true
+    },
+    {
+      "label": "open-link points at the Space page",
+      "passed": true
+    },
+    {
+      "label": "record preview uses cloud_space_inspect",
+      "passed": true
+    },
+    {
+      "label": "record preview sends dataQuery, not dataOptions",
+      "passed": true
+    },
+    {
+      "label": "record preview carries the space id",
+      "passed": true
+    },
+    {
+      "label": "records render from the query rows",
+      "passed": true
+    },
+    {
+      "label": "a no-argument method says so",
+      "passed": true
+    },
+    {
+      "label": "invoke uses cloud_space_invoke",
+      "passed": true
+    },
+    {
+      "label": "page method maps to kind page",
+      "passed": true
+    },
+    {
+      "label": "page method maps to the plain method name",
+      "passed": true
+    },
+    {
+      "label": "page route is forwarded",
+      "passed": true
+    },
+    {
+      "label": "invoke carries the space id",
+      "passed": true
+    },
+    {
+      "label": "a read method sends no idempotency key",
+      "passed": true
+    },
+    {
+      "label": "invoke result is shown",
+      "passed": true
+    },
+    {
+      "label": "continue-in-chat is offered when the host allows messages",
+      "passed": true
+    },
+    {
+      "label": "continue-in-chat sends ui/message",
+      "passed": true
+    },
+    {
+      "label": "the message is a user turn",
+      "passed": true
+    },
+    {
+      "label": "fullscreen uses ui/request-display-mode",
+      "passed": true
+    },
+    {
+      "label": "a write method warns before running",
+      "passed": true
+    },
+    {
+      "label": "write submit starts disabled",
+      "passed": true
+    },
+    {
+      "label": "write acknowledgement exists",
+      "passed": true
+    },
+    {
+      "label": "write submit unlocks after acknowledgement",
+      "passed": true
+    },
+    {
+      "label": "confirmation dialog appears",
+      "passed": true
+    },
+    {
+      "label": "no tool call before the user confirms",
+      "passed": true
+    },
+    {
+      "label": "cancelling sends nothing",
+      "passed": true
+    },
+    {
+      "label": "the confirmed write carries an idempotency key",
+      "passed": true
+    },
+    {
+      "label": "the confirmed write targets the page method",
+      "passed": true
+    },
+    {
+      "label": "the write passes its argument",
+      "passed": true
+    },
+    {
+      "label": "signed-out card explains the failure",
+      "passed": true
+    },
+    {
+      "label": "signed-out card offers the terminal login action",
+      "passed": true
+    },
+    {
+      "label": "sign-in dialog shows the CLI command",
+      "passed": true
+    },
+    {
+      "label": "sign-in dialog says credentials stay local",
+      "passed": true
+    },
+    {
+      "label": "a denied write shows the permission copy",
+      "passed": true
+    },
+    {
+      "label": "a denied write exposes the error code",
+      "passed": true
+    },
+    {
+      "label": "zh locale switches the document language",
+      "passed": true
+    },
+    {
+      "label": "zh locale renders Chinese copy",
+      "passed": true
+    },
+    {
+      "label": "dark theme is applied",
+      "passed": true
+    },
+    {
+      "label": "live locale switch re-renders English",
+      "passed": true
+    },
+    {
+      "label": "live theme switch re-renders light",
+      "passed": true
+    },
+    {
+      "label": "no subresource request during re-render",
+      "passed": true
+    },
+    {
+      "label": "continue-in-chat is hidden without the message capability",
+      "passed": true
+    },
+    {
+      "label": "fullscreen is hidden without the display-mode capability",
+      "passed": true
+    },
+    {
+      "label": "the card renders without _meta",
+      "passed": true
+    },
+    {
+      "label": "methods come from the payload",
+      "passed": true
+    },
+    {
+      "label": "collections come from the payload",
+      "passed": true
+    },
+    {
+      "label": "follow-up calls use cloud_space_invoke",
+      "passed": true
+    },
+    {
+      "label": "follow-up calls send the space id",
+      "passed": true
+    }
+  ],
+  "total": 55,
+  "failed": [],
+  "toolCalls": []
+}

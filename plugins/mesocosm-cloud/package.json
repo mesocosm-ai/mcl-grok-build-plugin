@@ -1,0 +1,34 @@
+{
+  "name": "@mcl/grok-cloud-plugin",
+  "description": "Grok Build plugin: Mesocosm account sign-in, the six cloud_space_* tools over a bundled stdio MCP server, the Hosted Cloud Space authoring skill, and the MCP Apps Space card.",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "mesocosm-cloud": "./bin/mesocosm-cloud.js"
+  },
+  "files": [
+    ".cursor-plugin/plugin.json",
+    ".mcp.json",
+    "host/**/*.js",
+    "bin/*",
+    "ui/**",
+    "skills/**",
+    "docs/**",
+    "icon.svg",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:card": "node test/host/card.mjs",
+    "test:loader": "node test/host/loader.mjs",
+    "verify": "npm test && npm run test:card && npm run test:loader",
+    "sync-vendor": "node scripts/sync-vendor.mjs",
+    "check-vendor": "node scripts/sync-vendor.mjs --check",
+    "pack": "node scripts/pack.mjs",
+    "pack:publish": "node scripts/pack.mjs --publish"
+  },
+  "engines": {
+    "node": ">=20.11"
+  }
+}

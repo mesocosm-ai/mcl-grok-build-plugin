@@ -1,0 +1,10 @@
+PASS overview: 14/14 checks, 431ms
+PASS read_invoke: 12/12 checks, 386ms
+PASS write_confirm: 10/10 checks, 347ms
+PASS errors: 6/6 checks, 474ms
+PASS locale_theme: 6/6 checks, 356ms
+PASS no_capabilities: 2/2 checks, 270ms
+PASS raw_payload: 5/5 checks, 265ms
+
+PASS 55/55 checks, jsdom 29.1.1
+report written to docs/card-harness-report.json
