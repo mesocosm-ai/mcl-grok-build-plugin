@@ -38,8 +38,17 @@ mesocosm-ai/mcl-grok-build-plugin
 curl -fsSL https://www.mesocosm.im/downloads/grok-cloud-plugin/install.sh | sh
 ```
 
-**方式三 · 本地市场包**：在应用里「Add plugin source → From Local Repository」
-选 `dist/marketplace/`（或从官网下载 marketplace zip 解压）。
+**方式三 · 直接复制到本地插件目录**：
+
+```sh
+git clone --depth 1 https://github.com/mesocosm-ai/mcl-grok-build-plugin /tmp/mcl-grok-build
+mkdir -p ~/.cursor/plugins/local
+cp -R /tmp/mcl-grok-build/plugins/mesocosm-cloud ~/.cursor/plugins/local/mesocosm-cloud
+chmod +x ~/.cursor/plugins/local/mesocosm-cloud/bin/launch
+```
+
+> 「From Local Repository」要求所选目录本身是 git 仓库（宿主先用 `git ls-remote`
+> 解析 HEAD），zip 解压出来的文件夹必然报 `does not appear to be a git repository`。
 
 任一方式装完，登录一次：
 
