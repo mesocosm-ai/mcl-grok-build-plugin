@@ -295,3 +295,80 @@ td { overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/* ---------------------------------------------------------------------
+ * Resident Cloud Space panel (host contract: displayMode "sidebar").
+ * Only active when the host mounts the document as a panel; the inline
+ * card keeps its existing layout.
+ * ------------------------------------------------------------------- */
+
+body.panel-mode { background: var(--brand-bg); }
+
+body.panel-mode .shell {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+  padding: 10px;
+  gap: 6px;
+}
+
+body.panel-mode .main {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+
+body.panel-mode .footer { font-size: 10px; }
+body.panel-mode .brand-copy span { max-width: 40vw; }
+
+.panel-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.panel-nav .spacer { flex: 1 1 auto; }
+.panel-home-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 2px; }
+.panel-space-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.panel-space-head h1 { margin: 0; font-size: 16px; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.panel-back { font-weight: 600; }
+
+.panel-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--brand-line);
+  border-radius: var(--radius-md);
+  background: var(--brand-surface);
+}
+.panel-account-main { display: flex; flex-direction: column; min-width: 0; }
+.panel-account-main strong { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-quota { margin: 0 2px; font-size: 11px; }
+.panel-section-head { display: flex; align-items: baseline; gap: 7px; margin: 6px 2px 0; }
+.panel-section-head h1 { margin: 0; font-size: 14px; letter-spacing: -.01em; }
+.panel-section-head .count { color: var(--brand-muted); font-size: 11px; }
+
+.panel-space-row { align-items: center; }
+.panel-space-row .row-main { display: flex; flex-direction: column; min-width: 0; }
+.panel-space-row .row-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.panel-space-row .row-desc { display: block; }
+.panel-space-row .row-meta { font-size: 10px; }
+
+.panel-signin {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--brand-line);
+  border-radius: var(--radius-lg);
+  background: var(--brand-surface);
+}
+.panel-signin h1 { margin: 0; font-size: 16px; letter-spacing: -.01em; }
+.panel-signin p { margin: 0; }
+.panel-signin .brand { margin-bottom: 2px; }
+
+@media (max-width: 340px) {
+  body.panel-mode .shell { padding: 7px; }
+  body.panel-mode .btn { padding: 5px 7px; font-size: 12px; }
+  .panel-nav .btn { font-size: 11px; }
+}

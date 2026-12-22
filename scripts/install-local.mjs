@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PLUGIN = resolve(HERE, '..', 'plugins', 'mesocosm-cloud')
 
-const SHIPPED = ['.cursor-plugin', '.mcp.json', 'host', 'bin', 'ui', 'skills', 'docs', 'icon.svg', 'README.md', 'package.json']
+const SHIPPED = ['.cursor-plugin', '.mcp.json', 'host', 'bin', 'hooks', 'ui', 'skills', 'docs', 'icon.svg', 'README.md', 'package.json']
 
 function parseArgs(argv) {
   const out = { dest: '' }

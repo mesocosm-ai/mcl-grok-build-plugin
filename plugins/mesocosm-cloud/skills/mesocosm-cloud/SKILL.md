@@ -6,9 +6,14 @@ whenToUse: "Any Mesocosm request that is not MCL/MCS page authoring: 'check my n
 
 # Mesocosm Cloud Space (Grok Build plugin)
 
-This plugin's bundled MCP server registers exactly six tools. Nothing else is
-available in this session — the local `mcl_*` toolset is a different product
-surface and cannot touch a hosted Cloud Space.
+This plugin's bundled MCP server registers six model-facing tools. Nothing
+else is available in this session — the local `mcl_*` toolset is a different
+product surface and cannot touch a hosted Cloud Space.
+
+The server also declares one plugin-internal tool, `cloud_space_panel`, which
+the Cloud Space panel UI calls to read its state and to open or clear a Space.
+Do not call it from a turn: it changes only local panel state, and a normal
+`cloud_space_*` call already picks the panel's Space as its default.
 
 | Tool | Actions |
 | :--- | :--- |

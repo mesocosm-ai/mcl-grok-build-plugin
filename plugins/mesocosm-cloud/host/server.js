@@ -27,6 +27,16 @@ import { CloudClient } from './vendor/cloud-client.js'
 import { TokenStore } from './vendor/token-store.js'
 import { CloudBridgeError } from './vendor/errors.js'
 import { createCloudTools } from './vendor/tools.js'
+import { defaultSpaceForConversation } from './space-binding.js'
+import { readPanelState } from './panel-state.js'
+import { createPanelTool } from './panel-tool.js'
+import {
+  JSON_MIME_TYPE,
+  PANEL_STATE_URI,
+  REFERENCES_URI,
+  panelStateDocument,
+  referencesDocument,
+} from './host-surface.js'
 import { toolDefinitions } from './schema.js'
 import { uiProjection, withUiProjection } from './ui-envelope.js'
 import {
@@ -63,12 +73,13 @@ const SUPPORTED_MCP_PROTOCOL_VERSIONS = Object.freeze([
   '2024-10-07',
 ])
 
-const SERVER_INFO = Object.freeze({ name: 'mesocosm-cloud', version: '0.2.1', title: 'Mesocosm Cloud Space' })
+const SERVER_INFO = Object.freeze({ name: 'mesocosm-cloud', version: '0.4.0', title: 'Mesocosm Cloud Space' })
 
 const INSTRUCTIONS =
   'Mesocosm Cloud Spaces. Call cloud_space_list first to resolve a Space, then cloud_space_inspect (inspect/render/read/grep), ' +
   'cloud_space_write (edit/write/delete), cloud_space_invoke and cloud_space_compile. ' +
   'cloud_space_create only when the user explicitly asks for a new Space. ' +
+  'When the Cloud Space panel is open on a Space, cloud_space_* calls may omit `space`. ' +
   'The account signs in through the Mesocosm website: the plugin card offers a browser sign-in button (grant.sign_in_url). AUTH_REQUIRED means that has not happened yet or the session expired.'
 
 function log(message) {
@@ -86,6 +97,32 @@ function isRecord(value) {
 
 function jsonrpcError(code, message, data) {
   return { code, message, ...(data === undefined ? {} : { data }) }
+}
+
+/**
+ * Conversation id of a `tools/call`, when the host passes one.
+ *
+ * Grok Build 3.35.11 forwards no conversation id (see
+ * `docs/host-capabilities-3.35.11.md`), so this normally returns ''. A host
+ * that implements `docs/host-contract.md` §4.1 attaches it as
+ * `params._meta.conversationId`; the documented aliases are accepted so a host
+ * that namespaces its metadata still binds per conversation.
+ * @param {any} params
+ */
+export function conversationIdFromParams(params) {
+  const meta = isRecord(params?._meta) ? params._meta : {}
+  const candidates = [
+    meta.conversationId,
+    meta.conversation_id,
+    meta['mesocosm/conversationId'],
+    meta['cursor/conversationId'],
+    meta['grok/conversationId'],
+    params?.conversationId,
+  ]
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim() !== '') return candidate.trim()
+  }
+  return ''
 }
 
 /** A result the model always receives as text + structuredContent. */
@@ -110,9 +147,39 @@ export function createServer({ config = loadConfig(), store, now = () => Date.no
     timeoutMs: config.timeoutMs,
     tokens,
   })
-  const tools = createCloudTools({ client })
-  const byName = new Map(tools.map(tool => [tool.name, tool]))
-  const definitions = toolDefinitions(tools)
+
+  /**
+   * Conversation id of the `tools/call` currently executing. The shared
+   * `createCloudTools()` receives a zero-argument callback, so the id is read
+   * from this per-dispatch slot; the stdio loop answers one message at a time.
+   */
+  let activeConversationId = ''
+  // With no conversation id (Grok Build 3.35.11) the default is the most
+  // recent `/space` or `/cloud-space-<id>` reference, else the Space open in
+  // the panel. An explicit `space` argument always wins.
+  const tools = createCloudTools({ client, defaultSpaceFor: () => defaultSpaceForConversation(config, activeConversationId) })
+
+  /**
+   * Token-free Space list for the panel and the reference source. The panel
+   * first paint must not depend on a model tool call, so this is built here
+   * rather than through `cloud_space_list`.
+   */
+  async function readSpaces() {
+    const payload = await client.listSpaces()
+    return {
+      spaces: Array.isArray(payload?.spaces) ? payload.spaces : [],
+      limits: isRecord(payload?.limits) ? payload.limits : undefined,
+    }
+  }
+
+  const panelTool = createPanelTool({
+    config,
+    client,
+    buildStateDocument: async selected => buildPanelStateDocument(selected),
+  })
+  const allTools = [...tools, panelTool]
+  const byName = new Map(allTools.map(tool => [tool.name, tool]))
+  const definitions = toolDefinitions(allTools)
 
   /**
    * A pending browser sign-in, so the card can offer a link instead of a
@@ -158,6 +225,61 @@ export function createServer({ config = loadConfig(), store, now = () => Date.no
     }
   }
 
+  /**
+   * `ui://mesocosm/space-app/state` — what the panel paints first. A signed-out
+   * account still gets a document (with the browser sign-in URL), never an
+   * error, so the panel can render its signed-out state without a failed call.
+   */
+  async function buildPanelStateDocument(selectedOverride) {
+    const session = await sessionSummary()
+    const selected = selectedOverride ?? (await readPanelState(config).catch(() => ({ selected: null }))).selected
+    if (session === null) {
+      await ensureSignIn().catch(() => undefined)
+      return panelStateDocument({ session: null, selected: null, signInUrl: signInUrl() })
+    }
+    try {
+      const { spaces, limits } = await readSpaces()
+      return panelStateDocument({ session, spaces, limits, selected, signInUrl: signInUrl() })
+    } catch (error) {
+      if (error?.code === 'AUTH_REQUIRED') {
+        await ensureSignIn().catch(() => undefined)
+        return panelStateDocument({ session: null, selected: null, signInUrl: signInUrl() })
+      }
+      return panelStateDocument({
+        session,
+        selected,
+        error: { code: String(error?.code || 'PANEL_STATE_FAILED'), message: String(error?.message || '') },
+      })
+    }
+  }
+
+  /**
+   * `ui://mesocosm/space-app/references` — the `/` menu candidates. Same source
+   * as the panel list (`client.listSpaces()`), so the two cannot disagree
+   * (plan §7.2).
+   */
+  async function buildReferencesDocument() {
+    const session = await sessionSummary()
+    if (session === null) {
+      await ensureSignIn().catch(() => undefined)
+      return referencesDocument({ signedIn: false, signInUrl: signInUrl() })
+    }
+    try {
+      const { spaces } = await readSpaces()
+      return referencesDocument({ signedIn: true, spaces, signInUrl: signInUrl() })
+    } catch (error) {
+      if (error?.code === 'AUTH_REQUIRED') {
+        await ensureSignIn().catch(() => undefined)
+        return referencesDocument({ signedIn: false, signInUrl: signInUrl() })
+      }
+      return referencesDocument({
+        signedIn: true,
+        spaces: [],
+        error: { code: String(error?.code || 'REFERENCE_SOURCE_FAILED'), message: String(error?.message || '') },
+      })
+    }
+  }
+
   async function handleToolsCall(params) {
     const name = typeof params?.name === 'string' ? params.name : ''
     const args = isRecord(params?.arguments) ? params.arguments : {}
@@ -170,6 +292,8 @@ export function createServer({ config = loadConfig(), store, now = () => Date.no
       throw error
     }
     let payload
+    const previousConversationId = activeConversationId
+    activeConversationId = conversationIdFromParams(params)
     try {
       payload = await tool.execute(args, {})
     } catch (error) {
@@ -177,6 +301,8 @@ export function createServer({ config = loadConfig(), store, now = () => Date.no
       const session = await sessionSummary()
       if (session === null) await ensureSignIn().catch(() => undefined)
       throw error
+    } finally {
+      activeConversationId = previousConversationId
     }
     const session = await sessionSummary()
     if (session === null) await ensureSignIn().catch(() => undefined)
@@ -206,12 +332,15 @@ export function createServer({ config = loadConfig(), store, now = () => Date.no
         return {
           tools: definitions.map(({ tool, name, description, inputSchema }) => {
             const meta = toolUiMeta(name)
+            const annotations = isRecord(tool?.annotations)
+              ? tool.annotations
+              : { readOnlyHint: name === 'cloud_space_list' || name === 'cloud_space_inspect' || name === 'cloud_space_compile' }
             return {
               name,
               title: name,
               description,
               inputSchema,
-              annotations: { readOnlyHint: name === 'cloud_space_list' || name === 'cloud_space_inspect' || name === 'cloud_space_compile' },
+              annotations,
               ...(Object.keys(meta).length > 0 ? { _meta: meta } : {}),
             }
           }),
@@ -226,6 +355,21 @@ export function createServer({ config = loadConfig(), store, now = () => Date.no
         const uri = typeof params?.uri === 'string' ? params.uri : ''
         if (!isWhitelisted(uri)) {
           throw jsonrpcError(-32002, `Resource not found: ${uri}`, { uri })
+        }
+        if (uri === PANEL_STATE_URI || uri === REFERENCES_URI) {
+          const document = uri === PANEL_STATE_URI ? await buildPanelStateDocument() : await buildReferencesDocument()
+          return {
+            contents: [
+              {
+                uri,
+                mimeType: JSON_MIME_TYPE,
+                text: JSON.stringify(document, undefined, 2),
+                _meta: uri === PANEL_STATE_URI
+                  ? { panel: document.panel ?? null }
+                  : { composerReference: document.source ?? null },
+              },
+            ],
+          }
         }
         const content = readResource(uri, { webOrigin: config.webOrigin })
         const bytes = Buffer.byteLength(content.contents[0].text, 'utf8')
@@ -288,7 +432,19 @@ export function createServer({ config = loadConfig(), store, now = () => Date.no
     }
   }
 
-  return { handleMessage, dispatch, client, tokens, tools, definitions, config, credentials }
+  return {
+    handleMessage,
+    dispatch,
+    client,
+    tokens,
+    tools: allTools,
+    panelTool,
+    definitions,
+    config,
+    credentials,
+    panelState: () => buildPanelStateDocument(),
+    references: () => buildReferencesDocument(),
+  }
 }
 
 export async function runStdio(options = {}) {

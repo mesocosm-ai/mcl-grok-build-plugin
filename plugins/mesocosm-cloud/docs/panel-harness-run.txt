@@ -1,0 +1,7 @@
+PASS list_and_select: 26/26 checks, 558ms
+PASS resume: 6/6 checks, 479ms
+PASS signed_out: 8/8 checks, 225ms
+PASS resource_fallback: 3/3 checks, 142ms
+PASS context_switch: 3/3 checks, 142ms
+
+PASS 46/46 checks

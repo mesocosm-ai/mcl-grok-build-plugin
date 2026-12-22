@@ -191,6 +191,17 @@
       askSent: '已发送到对话。',
       askFailed: '宿主没有接受这条消息。',
       askMessage: '请解释 Mesocosm Space 中刚才这个操作的结果，以及下一步可以做什么。',
+      panelLoading: '正在读取 Cloud Space…',
+      panelSignInTitle: '登录 Mesocosm',
+      panelSignInNoUrl: '未取得浏览器授权链接。请重试，或在终端运行 mesocosm-cloud login。',
+      panelSpacesTitle: 'Cloud Space',
+      panelNoSpaces: '这个账号还没有可访问的 Cloud Space。',
+      panelAllSpaces: '所有 Space',
+      panelQuota: '配额',
+      panelOpenSpace: '打开 Space',
+      panelStateFailed: '读取 Cloud Space 状态失败',
+      panelOpenFailed: '打开 Space 失败',
+      panelSpace: 'Space',
     },
     en: {
       appName: 'Mesocosm Space',
@@ -315,6 +326,17 @@
       askSent: 'Sent to the chat.',
       askFailed: 'The host did not accept the message.',
       askMessage: 'Explain the result of the last Mesocosm Space action and what I can do next.',
+      panelLoading: 'Loading Cloud Spaces…',
+      panelSignInTitle: 'Sign in to Mesocosm',
+      panelSignInNoUrl: 'No browser sign-in link is available. Retry, or run mesocosm-cloud login in a terminal.',
+      panelSpacesTitle: 'Cloud Space',
+      panelNoSpaces: 'This account has no Cloud Spaces yet.',
+      panelAllSpaces: 'All Spaces',
+      panelQuota: 'Quota',
+      panelOpenSpace: 'Open Space',
+      panelStateFailed: 'Could not read the Cloud Space state.',
+      panelOpenFailed: 'Could not open the Space.',
+      panelSpace: 'Space',
     },
   }
 
@@ -381,6 +403,14 @@
     lang: 'en',
     theme: 'light',
     displayMode: 'inline',
+    panel: {
+      active: false,
+      phase: 'idle',
+      document: null,
+      error: null,
+      loading: false,
+      selectedId: '',
+    },
   }
 
   function t(key, vars) {
@@ -858,6 +888,9 @@
       root.openBtn.textContent = t('open')
       root.openBtn.setAttribute('aria-label', t('open'))
       root.openBtn.disabled = state.fatal !== ''
+      // In the resident panel every view carries its own "Open in Mesocosm"
+      // action; the inline card keeps its top-bar button.
+      root.openBtn.hidden = state.panel.active
     }
     if (root.fullBtn) {
       var modes = Array.isArray(state.hostContext.availableDisplayModes) ? state.hostContext.availableDisplayModes : []
@@ -877,6 +910,10 @@
   function render() {
     topBarState()
     clear(root.main)
+    if (state.panel.active) {
+      renderPanel()
+      return
+    }
     if (state.fatal) {
       renderConnectFailure()
       return
@@ -1682,6 +1719,348 @@
     root.modalRoot.appendChild(backdrop)
   }
 
+
+  /* ---------------------------------------------------------------------
+   * Resident panel mode (Grok Build host contract, docs/host-contract.md).
+   *
+   * The host mounts this same document inside its right-sidebar "Cloud Space"
+   * tab and identifies it with `hostContext.panel.id ===
+   * "mesocosm-cloud-space"` (the bundled MCP Apps SDK only accepts the
+   * display modes inline | fullscreen | pip, so `panel` is the signal). The
+   * panel gets its first paint from the
+   * `ui://mesocosm/space-app/state` resource — no tool call needed — and then
+   * reuses the card's own overview / data / method / result renderers for the
+   * Space it opens. Inline cards never enter this branch.
+   * ------------------------------------------------------------------- */
+
+  var PANEL_ID = 'mesocosm-cloud-space'
+  var PANEL_STATE_URI = 'ui://mesocosm/space-app/state'
+
+  function isPanelContext(context) {
+    var ctx = context || {}
+    if (ctx.panel && typeof ctx.panel === 'object' && ctx.panel.id === PANEL_ID) return true
+    return ctx.displayMode === 'sidebar'
+  }
+
+  function panelPayload(result) {
+    if (!result || typeof result !== 'object') return null
+    if (result.structuredContent && typeof result.structuredContent === 'object') return result.structuredContent
+    var content = Array.isArray(result.content) ? result.content : []
+    for (var i = 0; i < content.length; i += 1) {
+      if (content[i] && content[i].type === 'text' && typeof content[i].text === 'string') {
+        try { return JSON.parse(content[i].text) } catch (ignored) { return null }
+      }
+    }
+    return null
+  }
+
+  function readPanelStateFromTool() {
+    return app.callServerTool({ name: 'cloud_space_panel', arguments: { action: 'state' } }).then(function (result) {
+      var doc = panelPayload(result)
+      if (!doc || typeof doc !== 'object') throw new Error(t('panelStateFailed'))
+      return doc
+    })
+  }
+
+  /* First paint: the contract host answers resources/read for the state
+   * resource; a host bridge without resource reads (or a transient failure)
+   * falls back to the same document through the panel tool. */
+  function readPanelState() {
+    if (app && typeof app.readServerResource === 'function') {
+      return app.readServerResource({ uri: PANEL_STATE_URI }).then(function (result) {
+        var doc = null
+        if (result && result.structuredContent && typeof result.structuredContent === 'object') doc = result.structuredContent
+        if (!doc && result && Array.isArray(result.contents) && result.contents[0] && typeof result.contents[0].text === 'string') {
+          doc = JSON.parse(result.contents[0].text)
+        }
+        if (!doc || typeof doc !== 'object') throw new Error(t('panelStateFailed'))
+        return doc
+      }).catch(function () {
+        return readPanelStateFromTool()
+      })
+    }
+    return readPanelStateFromTool()
+  }
+
+  function panelErrorFromDocument(doc) {
+    var source = doc && doc.error && typeof doc.error === 'object' ? doc.error : {}
+    return {
+      code: String(source.code || 'HOST_ERROR'),
+      message: String(source.message || t('genericError')),
+      retryable: source.retryable === true,
+      actions: [],
+      requestId: '',
+      details: {},
+    }
+  }
+
+  function loadPanelState(options) {
+    var opts = options || {}
+    state.panel.error = null
+    state.panel.phase = 'loading'
+    render()
+    readPanelState().then(function (doc) {
+      if (state.panel.phase !== 'loading') return
+      state.panel.document = doc
+      if (!doc || doc.ok === false) {
+        state.panel.phase = 'error'
+        state.panel.error = panelErrorFromDocument(doc)
+        render()
+        return
+      }
+      if (!doc.signedIn) {
+        state.panel.phase = 'signedOut'
+        state.panel.selectedId = ''
+        render()
+        return
+      }
+      var selected = doc.selected && typeof doc.selected === 'object' ? doc.selected : null
+      if (selected && selected.id && opts.resume !== false) {
+        openPanelSpace(String(selected.id), { fromResume: true })
+        return
+      }
+      state.panel.phase = 'list'
+      state.panel.selectedId = ''
+      render()
+    }).catch(function (err) {
+      if (state.panel.phase !== 'loading') return
+      state.panel.phase = 'error'
+      state.panel.error = errorFromThrown(err)
+      render()
+    })
+  }
+
+  function panelSelectedSpace() {
+    var doc = state.panel.document || {}
+    var spaces = Array.isArray(doc.spaces) ? doc.spaces : []
+    var id = state.panel.selectedId || (doc.selected && doc.selected.id) || ''
+    for (var i = 0; i < spaces.length; i += 1) {
+      if (spaces[i] && spaces[i].id === id) return spaces[i]
+    }
+    if (doc.selected && doc.selected.id === id) return doc.selected
+    return { id: id, name: id || t('panelSpace') }
+  }
+
+  /* Open one Space: persist the selection, then reuse the ordinary inspect
+   * result + renderers so overview / data / methods are the same UI as the
+   * inline card. */
+  function openPanelSpace(spaceId, options) {
+    var opts = options || {}
+    var id = String(spaceId || '')
+    if (id === '') return
+    state.panel.phase = 'home'
+    state.panel.loading = true
+    state.panel.error = null
+    state.panel.selectedId = id
+    state.result = null
+    state.envelope = null
+    state.error = null
+    state.view = 'overview'
+    state.nav = []
+    state.selectedMethod = null
+    state.records = null
+    state.recordsError = null
+    state.lastInvoke = null
+    render()
+    var selecting = opts.fromResume === true
+      ? Promise.resolve(null)
+      : app.callServerTool({ name: 'cloud_space_panel', arguments: { action: 'select', space: id } }).then(function (result) {
+        var doc = panelPayload(result)
+        if (!doc || doc.ok === false) {
+          throw new Error((doc && doc.error && doc.error.message) || t('panelOpenFailed'))
+        }
+        if (doc.selected && state.panel.document) state.panel.document.selected = doc.selected
+        return doc
+      })
+    selecting.then(function () {
+      return app.callServerTool({ name: 'cloud_space_inspect', arguments: { space: id, targets: ['mcl', 'mcs'], mode: 'ACCESS' } })
+    }).then(function (result) {
+      if (state.panel.phase !== 'home' || state.panel.selectedId !== id) return
+      state.panel.loading = false
+      var envelope = parseEnvelope(result)
+      var error = normalizeError(envelope, result)
+      if (error) {
+        state.error = error
+        state.envelope = envelope
+        state.result = result
+        render()
+        return
+      }
+      selectToolNames(envelope)
+      state.envelope = envelope
+      state.result = result
+      state.toolName = 'cloud_space_inspect'
+      state.toolArgs = { space: id }
+      state.view = 'overview'
+      render()
+    }).catch(function (err) {
+      if (state.panel.phase !== 'home' || state.panel.selectedId !== id) return
+      state.panel.loading = false
+      state.error = errorFromThrown(err)
+      render()
+    })
+  }
+
+  function backToPanelList() {
+    state.panel.error = null
+    state.panel.phase = 'loading'
+    state.result = null
+    state.envelope = null
+    state.error = null
+    state.panel.selectedId = ''
+    render()
+    var clearing = app && typeof app.callServerTool === 'function'
+      ? app.callServerTool({ name: 'cloud_space_panel', arguments: { action: 'clear' } }).catch(function () {})
+      : Promise.resolve()
+    clearing.then(function () { loadPanelState({ resume: false }) })
+  }
+
+  function panelQuotaText(limits) {
+    if (!limits || typeof limits !== 'object') return ''
+    var spaces = limits.spaces
+    if (!spaces || typeof spaces !== 'object' || spaces.limit === undefined) return ''
+    var used = spaces.used !== undefined ? spaces.used : 0
+    return t('panelQuota') + ' ' + used + ' / ' + spaces.limit + (spaces.tier ? ' · ' + spaces.tier : '')
+  }
+
+  function panelUpdatedLabel(value) {
+    var text = typeof value === 'string' ? value : ''
+    return text === '' ? '' : text.slice(0, 10)
+  }
+
+  function renderPanel() {
+    if (state.fatal) { renderConnectFailure(); return }
+    if (!state.connected || state.panel.phase === 'idle' || state.panel.phase === 'loading') {
+      root.main.appendChild(h('div', { className: 'loading' }, h('div', { className: 'spinner' }), h('span', { text: t('panelLoading') })))
+      return
+    }
+    if (state.panel.phase === 'error') {
+      root.main.appendChild(h('div', { className: 'notice danger' },
+        h('strong', { text: t('genericError') }),
+        h('div', { text: (state.panel.error && state.panel.error.message) || '' })
+      ))
+      root.main.appendChild(h('div', { className: 'actions' },
+        simpleButton(t('retry'), function () { loadPanelState() }, { primary: true })
+      ))
+      return
+    }
+    if (state.panel.phase === 'signedOut') { renderPanelSignedOut(); return }
+    if (state.panel.phase === 'list') { renderPanelList(); return }
+    renderPanelHome()
+  }
+
+  function renderPanelSignedOut() {
+    var doc = state.panel.document || {}
+    var url = typeof doc.signInUrl === 'string' ? doc.signInUrl : ''
+    var children = [
+      h('div', { className: 'brand' },
+        h('svg', { className: 'brand-mark', viewBox: '0 0 256 256', role: 'img', 'aria-hidden': 'true' },
+          h('path', { fill: 'currentColor', d: 'M128 24L189.6 85.6L159.9 115.3L128 83.4L83.4 128L98.3 142.9L68.6 172.6L24 128Z' }),
+          h('path', { fill: 'var(--brand-accent)', d: 'M202.3 98.3L232 128L128 232L81.3 185.3L111 155.6L128 172.6Z' })
+        ),
+        h('div', { className: 'brand-copy' }, h('strong', { text: 'Mesocosm' }), h('span', { text: 'Cloud Space' }))
+      ),
+      h('h1', { text: t('panelSignInTitle') }),
+      h('p', { className: 'muted', text: t('signInBody') }),
+    ]
+    if (url) {
+      children.push(h('div', { className: 'actions' },
+        simpleButton(t('signInBrowser'), function () { openExternal(url) }, { primary: true })
+      ))
+    } else {
+      children.push(h('div', { className: 'notice warn', text: t('panelSignInNoUrl') }))
+    }
+    children.push(h('div', { className: 'actions' }, simpleButton(t('refresh'), function () { loadPanelState() })))
+    children.push(h('p', { className: 'muted', text: t('signInNote') }))
+    root.main.appendChild(h('div', { className: 'panel-signin' }, children))
+  }
+
+  function renderPanelList() {
+    var doc = state.panel.document || {}
+    var spaces = Array.isArray(doc.spaces) ? doc.spaces : []
+    var account = doc.account && typeof doc.account === 'object' ? doc.account : {}
+    var email = account.email || account.displayName || ''
+    root.main.appendChild(h('div', { className: 'panel-account' },
+      h('div', { className: 'panel-account-main' },
+        h('span', { className: 'muted', text: t('account') }),
+        h('strong', { text: email })
+      ),
+      simpleButton(t('refresh'), function () { loadPanelState({ resume: false }) })
+    ))
+    var quota = panelQuotaText(doc.limits)
+    if (quota) root.main.appendChild(h('p', { className: 'muted panel-quota', text: quota }))
+    root.main.appendChild(h('div', { className: 'panel-section-head' },
+      h('h1', { text: t('panelSpacesTitle') }),
+      h('span', { className: 'count', text: String(spaces.length) })
+    ))
+    if (spaces.length === 0) {
+      root.main.appendChild(h('div', { className: 'empty', text: t('panelNoSpaces') }))
+      return
+    }
+    var list = h('div', { className: 'list panel-space-list' })
+    spaces.forEach(function (space) {
+      if (!space || typeof space !== 'object' || !space.id) return
+      var name = space.name || space.slug || space.id
+      list.appendChild(h('button', {
+        type: 'button',
+        className: 'row panel-space-row',
+        'aria-label': t('panelOpenSpace') + ': ' + name + (space.role ? ' (' + space.role + ')' : ''),
+        on: { click: function () { openPanelSpace(space.id) } },
+      },
+        h('span', { className: 'row-main' },
+          h('span', { className: 'row-title' },
+            h('span', { text: name }),
+            space.role ? h('span', { className: 'pill ' + (space.role === 'viewer' ? 'read' : 'write'), text: space.role }) : null
+          ),
+          space.description ? h('span', { className: 'row-desc', text: space.description }) : null
+        ),
+        h('span', { className: 'row-meta', text: panelUpdatedLabel(space.updated_at) })
+      ))
+    })
+    root.main.appendChild(list)
+  }
+
+  function panelHomeBar(space) {
+    var id = space && space.id ? String(space.id) : ''
+    var actions = [simpleButton(t('refresh'), function () { openPanelSpace(state.panel.selectedId) })]
+    if (id) actions.push(simpleButton(t('open'), function () { openExternal(WEB_ORIGIN + '/spaces/' + encodeURIComponent(id)) }))
+    return h('div', { className: 'panel-home-head' },
+      h('div', { className: 'panel-nav' },
+        h('button', { type: 'button', className: 'btn panel-back', text: '← ' + t('panelAllSpaces'), on: { click: backToPanelList } }),
+        h('span', { className: 'spacer' }),
+        actions
+      ),
+      h('div', { className: 'panel-space-head' },
+        h('h1', { text: space && space.name ? space.name : t('panelSpace') }),
+        space && space.role ? h('span', { className: 'pill ' + (space.role === 'viewer' ? 'read' : 'write'), text: space.role }) : null
+      )
+    )
+  }
+
+  function renderPanelHome() {
+    var space = panelSelectedSpace()
+    root.main.appendChild(panelHomeBar(space))
+    if (state.panel.loading) {
+      root.main.appendChild(h('div', { className: 'loading' }, h('div', { className: 'spinner' }), h('span', { text: t('loading') })))
+      return
+    }
+    if (state.error) {
+      root.main.appendChild(errorNotice(state.error, function () { openPanelSpace(state.panel.selectedId) }))
+      return
+    }
+    if (!state.result) {
+      root.main.appendChild(h('div', { className: 'loading' }, h('div', { className: 'spinner' }), h('span', { text: t('loading') })))
+      return
+    }
+    if (state.view === 'overview') renderOverview()
+    else if (state.view === 'method') renderMethod()
+    else if (state.view === 'records') renderRecords()
+    else if (state.view === 'result') renderResult()
+    else if (state.view === 'inspectLoading') {
+      root.main.appendChild(h('div', { className: 'loading' }, h('div', { className: 'spinner' }), h('span', { text: t('loading') })))
+    } else renderOverview()
+  }
+
   function applyHostContext(context) {
     state.hostContext = context && typeof context === 'object' ? Object.assign({}, state.hostContext, context) : state.hostContext
     var locale = String(state.hostContext.locale || navigator.language || 'en').toLowerCase()
@@ -1698,6 +2077,11 @@
     if (root.fullBtn) {
       root.fullBtn.title = state.displayMode === 'fullscreen' ? t('exitFull') : t('fullscreen')
     }
+    var panelNow = isPanelContext(state.hostContext)
+    var wasPanel = state.panel.active
+    state.panel.active = panelNow
+    if (document.body && document.body.classList) document.body.classList.toggle('panel-mode', panelNow)
+    if (panelNow && !wasPanel && state.connected && state.panel.phase === 'idle') loadPanelState()
   }
 
   function wireUi() {
@@ -1732,6 +2116,9 @@
       { autoResize: true, strict: false, webMcpBridge: false }
     )
     app.addEventListener('toolinput', function (params) {
+      // A mounted panel drives its own calls and awaits them; a stray tool
+      // call from the host must not replace the panel's view.
+      if (state.panel.active) return
       state.toolArgs = params && params.arguments && typeof params.arguments === 'object' ? params.arguments : {}
       var streaming = params && params.arguments ? params.arguments : {}
       var streamingMethod = streaming.method || streaming.methodOrEvent || streaming.methodName
@@ -1740,16 +2127,19 @@
       }
     })
     app.addEventListener('toolinputpartial', function (params) {
+      if (state.panel.active) return
       if (params && params.arguments && typeof params.arguments === 'object' && Object.keys(state.toolArgs || {}).length === 0) {
         state.toolArgs = params.arguments
       }
     })
     app.addEventListener('toolresult', function (params) {
+      if (state.panel.active) return
       var result = params && typeof params === 'object' ? params : state.result
       if (!result) return
       applyResult(result, '', {})
     })
     app.addEventListener('toolcancelled', function () {
+      if (state.panel.active) return
       state.error = { code: 'CANCELLED', message: 'Tool call cancelled.', retryable: false, actions: [], details: {} }
       state.view = 'result'
       render()

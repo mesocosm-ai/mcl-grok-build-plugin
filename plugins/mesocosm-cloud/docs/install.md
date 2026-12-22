@@ -77,6 +77,14 @@ What the loader reads (all verified by `test/host/loader.mjs`):
 > in the running process. A manifest that hard-codes `~` or a relative path
 > would not work: those strings are passed to the child process untouched.
 
+0.4.0 also declares `ui.panels` (the resident `Cloud Space` panel) and
+`composerReferences` (the `/` Cloud Space group) for a host that implements
+[`docs/host-contract.md`](host-contract.md). Grok Build 3.35.11's loader does
+**not** know those keys but strips unknown fields instead of rejecting the
+manifest, so the plugin still loads normally; on 3.35.11 the panel and the `/`
+group simply do not appear. The plugin side (resources, panel mode, panel tool)
+is shipped and readable over MCP either way.
+
 ## 2. Enable it
 
 Grok Build discovers plugins on start. After copying, either restart the app or
@@ -185,5 +193,6 @@ a separate, generic Agent integration. This plugin does not merge or rename it.
 | `CREDENTIALS_UNAVAILABLE` / Keychain error | Keychain access denied for the host process; set `MESOCOSM_CLOUD_STORE=file` |
 | `UPSTREAM_UNAVAILABLE` | API unreachable (network, VPN, proxy); the CLI prints the same code |
 | Card shows text, no UI | host build without MCP Apps, or the tool result was truncated; the text result is complete |
+| No `Cloud Space` sidebar tab / no `/` Space group | expected on 3.35.11: the loader ignores `ui.panels`/`composerReferences`, there is no panel slot and no dynamic `/` provider. Use the card, `/space <name>` or `/cloud-space-<id>`; the panel appears once a host implements [`docs/host-contract.md`](host-contract.md) |
 | “Continue in chat” missing | this build does not advertise the `message` capability (see `docs/limitations.md`) |
 | Spaces missing | sign in with the account that owns them; `status --spaces` lists what the token can see |

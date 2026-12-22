@@ -40,6 +40,7 @@ const FILES = [
   ['host/tools.js', 'host/vendor/tools.js'],
   ['host/source-text.js', 'host/vendor/source-text.js'],
   ['host/plain-view.js', 'host/vendor/plain-view.js'],
+  ['host/space-context.js', 'host/vendor/space-context.js'],
 ]
 
 /** Directories copied verbatim (recursive). */

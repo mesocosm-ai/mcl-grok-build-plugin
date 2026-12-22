@@ -2,8 +2,8 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mesocosm-cloud",
   "displayName": "Mesocosm Cloud Space",
-  "description": "Sign in to Mesocosm and work with hosted Cloud Spaces from Grok Build: list, inspect, render, read, grep, edit, invoke and compile with the same cloud_space_* tools as the DeepSeek Harness plugin.",
-  "version": "0.2.1",
+  "description": "Sign in to Mesocosm and work with hosted Cloud Spaces from Grok Build: a resident Cloud Space panel, `/` references that inject a Space's SPACE.md as trusted context, and the same cloud_space_* tools as the DeepSeek Harness plugin.",
+  "version": "0.4.0",
   "author": {
     "name": "Mesocosm"
   },
@@ -16,5 +16,27 @@
     "mcp-apps"
   ],
   "skills": "skills/",
-  "mcpServers": ".mcp.json"
+  "mcpServers": ".mcp.json",
+  "ui": {
+    "panels": [
+      {
+        "id": "mesocosm-cloud-space",
+        "title": "Cloud Space",
+        "resourceUri": "ui://mesocosm/space-app/index.html",
+        "stateUri": "ui://mesocosm/space-app/state",
+        "location": "sidebar",
+        "keepMounted": true
+      }
+    ]
+  },
+  "composerReferences": [
+    {
+      "id": "cloud-space",
+      "trigger": "/",
+      "title": "Cloud Space",
+      "resourceUri": "ui://mesocosm/space-app/references",
+      "insertPrefix": "/cloud-space-",
+      "maxReferences": 3
+    }
+  ]
 }

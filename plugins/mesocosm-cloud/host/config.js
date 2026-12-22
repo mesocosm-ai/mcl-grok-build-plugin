@@ -16,7 +16,7 @@
 export const DEFAULTS = Object.freeze({
   apiBase: 'https://api.mesocosm.im/api/cloud/v1',
   webOrigin: 'https://www.mesocosm.im',
-  clientVersion: 'grok-cloud-plugin/0.2.1',
+  clientVersion: 'grok-cloud-plugin/0.4.0',
   timeoutMs: 30_000,
   credentialStore: 'auto',
   homeDir: '',

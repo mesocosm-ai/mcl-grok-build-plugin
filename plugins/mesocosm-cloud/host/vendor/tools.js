@@ -127,6 +127,43 @@ function spaceBrief(space) {
   return Object.fromEntries(Object.entries(brief).filter(([, value]) => value !== undefined))
 }
 
+/**
+ * Resolve a Space selector against a list already returned by `listSpaces()`.
+ * Exported so the `/` context path uses exactly the same id / name / slug
+ * rules and error codes as the six `cloud_space_*` tools.
+ * @param {any[]} list
+ * @param {string} ref
+ */
+export function resolveSpaceFromList(list, ref) {
+  const needle = asText(ref).trim()
+  if (!needle) throw toolFailure('SPACE_REQUIRED', 'A cloud Space id, name, or slug is required.')
+  const rows = Array.isArray(list) ? list : []
+  const byId = rows.find(space => asText(space?.id) === needle)
+  if (byId) return byId
+  const lower = needle.toLowerCase()
+  const matches = rows.filter(space => asText(space?.name).toLowerCase() === lower || asText(space?.slug).toLowerCase() === lower)
+  if (matches.length === 1) return matches[0]
+  if (matches.length > 1) {
+    throw toolFailure('SPACE_AMBIGUOUS', `More than one cloud Space matches "${needle}".`, {
+      matches: matches.map(spaceBrief),
+    })
+  }
+  throw toolFailure('SPACE_NOT_FOUND', `No cloud Space matches "${needle}".`, {
+    spaces: rows.map(spaceBrief),
+  })
+}
+
+/**
+ * Resolve one Space selector through the account's visible Space list.
+ * @param {any} client
+ * @param {string} ref
+ */
+export async function resolveSpaceRef(client, ref) {
+  const payload = await client.listSpaces()
+  const list = Array.isArray(payload?.spaces) ? payload.spaces : []
+  return resolveSpaceFromList(list, ref)
+}
+
 function normalizeTargets(input) {
   const raw = input === undefined ? ['mcl', 'mcs'] : input
   if (!Array.isArray(raw) || raw.length === 0) {
@@ -281,32 +318,20 @@ export function createCloudTools({ client, defaultSpaceFor, sdkDir = '' }) {
   const resolveSpace = async (ref, exec) => {
     let needle = asText(ref).trim()
     if (!needle && typeof defaultSpaceFor === 'function') {
-      // A DSH session created/continued from a cloud-triggered turn is bound to
-      // its cloud Space; an explicit `space` argument always wins.
+      // A session bound from a cloud-triggered turn, a `/` reference or (in
+      // Grok Build) the most recent `/space` reference supplies the default;
+      // an explicit `space` argument always wins. Hosts without a session id
+      // still call the resolver with '' so their own default can apply.
       const sessionId = exec?.agent?.id === undefined ? '' : String(exec.agent.id)
-      if (sessionId) {
-        try {
-          needle = asText(await defaultSpaceFor(sessionId)).trim()
-        } catch {
-          needle = ''
-        }
+      try {
+        needle = asText(await defaultSpaceFor(sessionId)).trim()
+      } catch {
+        needle = ''
       }
     }
     if (!needle) throw toolFailure('SPACE_REQUIRED', 'A cloud Space id, name, or slug is required.')
     const { list } = await spaces()
-    const byId = list.find(space => asText(space.id) === needle)
-    if (byId) return byId
-    const lower = needle.toLowerCase()
-    const matches = list.filter(space => asText(space.name).toLowerCase() === lower || asText(space.slug).toLowerCase() === lower)
-    if (matches.length === 1) return matches[0]
-    if (matches.length > 1) {
-      throw toolFailure('SPACE_AMBIGUOUS', `More than one cloud Space matches "${needle}".`, {
-        matches: matches.map(spaceBrief),
-      })
-    }
-    throw toolFailure('SPACE_NOT_FOUND', `No cloud Space matches "${needle}".`, {
-      spaces: list.map(spaceBrief),
-    })
+    return resolveSpaceFromList(list, needle)
   }
 
   /**

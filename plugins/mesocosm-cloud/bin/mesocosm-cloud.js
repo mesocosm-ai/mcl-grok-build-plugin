@@ -27,6 +27,8 @@ import { CloudClient } from '../host/vendor/cloud-client.js'
 import { TokenStore } from '../host/vendor/token-store.js'
 import { createCloudTools } from '../host/vendor/tools.js'
 import { createServer } from '../host/server.js'
+import { PANEL_TOOL_NAME } from '../host/panel-tool.js'
+import { PANEL_STATE_URI, REFERENCES_URI } from '../host/host-surface.js'
 import { UI_APP_URI, buildDocument } from '../host/ui-assets.js'
 
 function out(line = '') {
@@ -249,8 +251,10 @@ async function commandDoctor() {
   out(`  client         ${config.clientVersion}`)
   out(`  timeout        ${config.timeoutMs} ms`)
   out(`  store          ${credentials.describe()}`)
-  out(`  tools          ${tools.map(tool => tool.name).join(', ')}`)
+  out(`  tools          ${tools.map(tool => tool.name).join(', ')}, ${PANEL_TOOL_NAME}`)
   out(`  ui resource    ${UI_APP_URI}`)
+  out(`  panel state    ${PANEL_STATE_URI}`)
+  out(`  references     ${REFERENCES_URI}`)
   const document = buildDocument({ webOrigin: config.webOrigin })
   out(`  ui document    ${Buffer.byteLength(document, 'utf8')} bytes`)
   let session = null

@@ -59,6 +59,12 @@
 能返回 Space 列表就说明安装、登录和工具注册都成功了。刚装或刚升级后，新建一个
 会话再发。
 
+想让 Agent 直接对着某个 Space 说话，用 `/space <名称|slug|id>`（例如
+`/space 应用开发空间 这个 Space 是什么？`）。右侧常驻的 **Cloud Space** 面板和
+输入 `/` 时的 Space 分组属于 0.4.0 已声明、但当前 Grok Build 3.35.11 还不会挂载的
+能力：插件侧已经做好并通过测试，要等应用支持插件面板；在支持之前，用卡片和
+`/space` 就够了。
+
 ## 仓库结构（为什么需要子目录）
 
 ```
@@ -85,3 +91,4 @@ plugins/mesocosm-cloud/              插件本体
 | 工具报 `AUTH_REQUIRED` | 在卡片里重新走一次浏览器登录，然后点「刷新」 |
 | 工具报 `no Node.js runtime found` | 启动器会自己找运行时；都找不到时装 Node 20+，或设 `MESOCOSM_NODE` 指向它 |
 | 只有文本结果、没有卡片 | 该构建不渲染 MCP Apps；文本与结构化结果依然完整 |
+| 看不到右侧 Cloud Space 面板，输入 `/` 也没有 Space 分组 | 当前 Grok Build 3.35.11 不支持插件面板与动态 `/` 来源（插件已声明并实现，等应用支持）；用 `/space 名称`、`/cloud-space-<id>` 或让 Agent 调 `cloud_space_*` 工具 |

@@ -1,10 +1,9 @@
-PASS overview: 13/13 checks, 428ms
-PASS read_invoke: 12/12 checks, 395ms
-PASS write_confirm: 10/10 checks, 334ms
-PASS errors: 7/7 checks, 519ms
-PASS locale_theme: 6/6 checks, 363ms
-PASS no_capabilities: 2/2 checks, 281ms
-PASS raw_payload: 4/4 checks, 270ms
+PASS overview: 13/13 checks, 438ms
+PASS read_invoke: 12/12 checks, 402ms
+PASS write_confirm: 10/10 checks, 364ms
+PASS errors: 7/7 checks, 513ms
+PASS locale_theme: 6/6 checks, 360ms
+PASS no_capabilities: 2/2 checks, 284ms
+PASS raw_payload: 4/4 checks, 266ms
 
 PASS 54/54 checks, jsdom 29.1.1
-report written to plugins/mesocosm-cloud/docs/card-harness-report.json

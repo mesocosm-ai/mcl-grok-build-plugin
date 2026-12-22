@@ -2,34 +2,57 @@
 
 Sign in to a Mesocosm account once on this machine, then work with hosted
 **Cloud Spaces** from Grok Build with the same six `cloud_space_*` tools the
-DeepSeek Harness plugin registers — plus an interactive Space card rendered as
-an **MCP App** in the Agents Window.
+DeepSeek Harness plugin registers — plus a seventh `cloud_space_panel` tool for
+the resident Cloud Space panel, three MCP resources (the interactive Space card,
+the panel's first paint and the `/` reference candidates) and three skills.
+The card renders as an **MCP App** in the Agents Window; the panel and the `/`
+Space group are declared for a host that implements
+[docs/host-contract.md](docs/host-contract.md).
 
 - **Tools**: `cloud_space_list`, `cloud_space_inspect`, `cloud_space_write`,
-  `cloud_space_invoke`, `cloud_space_compile`, `cloud_space_create`.
-  Semantics are the DSH plugin's (`host/vendor/` is a byte-identical copy — see
+  `cloud_space_invoke`, `cloud_space_compile`, `cloud_space_create` (the model's
+  six), plus `cloud_space_panel` (`state | select | clear`, driven by the
+  resident panel, not the model). Semantics of the six are the DSH plugin's
+  (`host/vendor/` is a byte-identical copy — see
   [docs/architecture.md](docs/architecture.md#source-of-truth)).
-- **Skills**: `cloud-space-mcl-code-editor` (hosted MCL/MCS authoring) and
-  `mesocosm-cloud` (day-to-day “look this up / record this” usage). Installing
-  the plugin installs both.
+- **Resources**: `ui://mesocosm/space-app/index.html` (the card),
+  `ui://mesocosm/space-app/state` (panel first paint) and
+  `ui://mesocosm/space-app/references` (`/` candidates). The two JSON resources
+  are token-free and readable signed-out.
+- **Skills**: `cloud-space-mcl-code-editor` (hosted MCL/MCS authoring),
+  `mesocosm-cloud` (day-to-day “look this up / record this” usage) and `space`
+  (the `/space <name|slug|id>` reference). Installing the plugin installs all
+  three.
 - **Space card**: `cloud_space_inspect` and `cloud_space_invoke` point at
-  `ui://mesocosm/space-app/index.html`; the other four stay text-only.
+  `ui://mesocosm/space-app/index.html`; the other tools stay text-only.
+- **Panel / `/` references (0.4.0)**: `plugin.json` declares `ui.panels` and
+  `composerReferences`, and the plugin implements them. Grok Build **3.35.11**
+  ignores both (no panel slot, no dynamic `/` provider) — the plugin is complete,
+  the host is not. See [docs/host-contract.md](docs/host-contract.md) and the
+  evidence in
+  [docs/host-capabilities-3.35.11.md](docs/host-capabilities-3.35.11.md).
 - **Account**: stays in the macOS Keychain (or a `0600` file). Nothing is sent
-  to the plugin's files, the card, the skills or the logs.
+  to the plugin's files, the card, the panel state, the `/` candidates, the
+  skills or the logs.
 
 ## 安装给客户
 
 **方式一 · 在应用里从 GitHub 导入**（推荐）：
 
 Grok Build → **Customize → Plugins → Add plugin source → From GitHub Repository**，
-粘贴：
+粘贴**完整地址**：
 
 ```text
-mesocosm-ai/mcl-grok-build-plugin
+https://github.com/mesocosm-ai/mcl-grok-build-plugin
 ```
 
-仓库根既是插件，也是一份单插件市场清单（`.cursor-plugin/marketplace.json`，
-`source: "."`），所以导入后直接能看到「Mesocosm Cloud Space」。
+> 只写 `mesocosm-ai/mcl-grok-build-plugin` 会被当成主机名解析，报
+> `Invalid URL format`。
+
+仓库是一份单插件市场清单（`.cursor-plugin/marketplace.json`），插件本体在
+`plugins/mesocosm-cloud` 子目录（`source: "./plugins/mesocosm-cloud"`），所以导入后
+直接能看到「Mesocosm Cloud Space」。市场清单不能指向仓库根（`source: "."`），否则
+索引器报 `External-source plugins are not supported by local indexing yet`。
 仓库地址：<https://github.com/mesocosm-ai/mcl-grok-build-plugin>
 
 **方式二 · 一条命令**：
@@ -83,6 +106,12 @@ Ask in plain language:
   writes)
 - “Rename that heading and check it compiles.” → `cloud_space_write` `edit` with
   `expected_etag`, then read `verify.diagnostics`
+- “`/space 应用开发空间` what is this Space?” → the `space` skill slash command;
+  the `beforeSubmitPrompt` hook injects that Space's `SPACE.md` as trusted
+  context (see [docs/space-reference.md](docs/space-reference.md))
+- In a host that mounts it: the **Cloud Space** sidebar panel lists the account's
+  Spaces and opens one with the same views; typing `/` offers a **Cloud Space**
+  group whose item inserts `/cloud-space-<id>`.
 
 `cloud_space_create` only runs when a new Space is explicitly requested.
 
@@ -90,31 +119,41 @@ Ask in plain language:
 
 ```sh
 cd mesocosm/hosts/grok-cloud-plugin
-npm test                 # 42 unit + protocol + end-to-end tool tests (fake cloud, real HTTP)
-npm run test:card        # 55 checks: real document mounted in jsdom against the real server
-npm run test:loader      # 16 checks: Grok Build's own plugin loader reads this package
-npm run check-vendor     # fails if the copied Host modules/skill drift from dsh-cloud
+npm test                 # 76 unit + protocol + end-to-end tool tests (fake cloud, real HTTP)
+npm run test:card        # 54 checks: real document mounted in jsdom against the real server
+npm run test:panel       # 46 checks: contract host (jsdom) mounts the panel, list/select/resume
+npm run test:loader      # 27 checks: Grok Build's own plugin loader reads this package
+npm run check-vendor     # fails if the copied Host modules/skill drift from dsh-cloud (13 files)
+npm run verify           # test + card + panel + loader
 ```
 
 What each result means, the host-version matrix and the evidence:
 [docs/verification.md](docs/verification.md). Known limits:
-[docs/limitations.md](docs/limitations.md).
+[docs/limitations.md](docs/limitations.md). Panel plan and host contract:
+[docs/space-panel-ui.md](docs/space-panel-ui.md),
+[docs/host-contract.md](docs/host-contract.md).
 
 ## Layout
 
 ```
-.cursor-plugin/plugin.json   Grok Build / Agent Plugins manifest
+.cursor-plugin/plugin.json   Grok Build / Agent Plugins manifest (panel + composer references)
 .mcp.json                    stdio server declaration (${CURSOR_PLUGIN_ROOT})
 host/server.js               MCP server: initialize, tools, resources
 host/config.js               defaults + env overrides (no secrets)
 host/credentials.js          Keychain / 0600-file credential store
 host/schema.js               DSH parameter descriptions → JSON Schema
-host/ui-assets.js            the one whitelisted ui:// document
+host/ui-assets.js            resource list + the one whitelisted ui:// document
 host/ui-envelope.js          UI-only projection added to two tool results
+host/host-surface.js         panel first paint + `/` candidates (token-free JSON)
+host/panel-tool.js           cloud_space_panel (state / select / clear)
+host/panel-state.js          0600 panel-state.json (selected Space only)
 host/vendor/                 verbatim copy of the DSH plugin's Host modules
+host/space-binding.js        conversation ledger + default-Space resolution
+bin/hook.js                  beforeSubmitPrompt hook for `/space` and `/cloud-space-<id>`
+hooks/hooks.json             plugin hook declaration
 bin/mesocosm-cloud.js        login / status / logout / doctor / serve
-skills/                      two bundled skills
-ui/                          the card (adapted from the shared MCP Apps UI)
-test/                        unit, protocol, loader and card-harness suites
-docs/                        install, architecture, verification, limits
+skills/                      three bundled skills (incl. `space`)
+ui/                          the card plus the resident panel mode
+test/                        unit, protocol, loader, card and panel harness suites
+docs/                        install, architecture, verification, limits, panel contract
 ```

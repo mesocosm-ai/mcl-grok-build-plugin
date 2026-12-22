@@ -41,6 +41,7 @@ const SHIPPED = [
   '.mcp.json',
   'host',
   'bin',
+  'hooks',
   'ui',
   'skills',
   'docs',

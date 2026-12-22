@@ -23,6 +23,7 @@ set -eu
 SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 SERVER="$SELF_DIR/../host/server.js"
 CLI="$SELF_DIR/mesocosm-cloud.js"
+HOOK="$SELF_DIR/hook.js"
 
 if [ ! -f "$SERVER" ]; then
   echo "mesocosm-cloud: host/server.js is missing next to $0" >&2
@@ -44,8 +45,14 @@ case "${1:-}" in
   --status|status)   shift; TARGET_KIND="cli"; set -- status "$@" ;;
   --doctor|doctor)   shift; TARGET_KIND="cli"; set -- doctor "$@" ;;
   --help|-h|help)    shift; TARGET_KIND="cli"; set -- help "$@" ;;
+  hook)              shift; TARGET_KIND="hook" ;;
   --*)               shift; TARGET_KIND="cli"; set -- "$@" ;;
 esac
+
+if [ "$TARGET_KIND" = "hook" ] && [ ! -f "$HOOK" ]; then
+  echo "mesocosm-cloud: bin/hook.js is missing next to $0" >&2
+  exit 1
+fi
 
 # A bare `node` lookup needs a PATH at all; make sure probing works even when
 # the host replaced the environment instead of extending it.
@@ -63,6 +70,9 @@ run_node() {
   shift
   if [ "$TARGET_KIND" = "cli" ]; then
     exec "$node_bin" "$CLI" "$@"
+  fi
+  if [ "$TARGET_KIND" = "hook" ]; then
+    exec "$node_bin" "$HOOK" "$@"
   fi
   exec "$node_bin" "$SERVER"
 }
